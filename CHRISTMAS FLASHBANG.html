@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Christmas Red & Green Flash Visualizer</title>
+    <style>
+        body {
+            margin: 0;
+            height: 100vh;
+            background-color: #000000;
+            color: #ffffff;
+            font-family: system-ui, -apple-system, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            transition: background-color 0.04s ease-out;
+        }
+        #controls {
+            background: rgba(20, 20, 20, 0.85);
+            padding: 20px 30px;
+            border-radius: 12px;
+            text-align: center;
+            border: 1px solid #333;
+            z-index: 10;
+            min-width: 260px;
+        }
+        .hidden {
+            display: none !important;
+        }
+        button {
+            background: #ff1e1e;
+            color: #ffffff;
+            border: none;
+            padding: 12px 24px;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 6px;
+            cursor: pointer;
+            margin-bottom: 15px;
+        }
+        button:hover {
+            background: #00cc44;
+        }
+        .slider-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            font-size: 14px;
+            color: #aaa;
+        }
+        .hint {
+            font-size: 11px;
+            color: #666;
+            margin-top: 12px;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="controls">
+        <button id="startBtn">Start Christmas Flashes</button>
+        <div class="slider-group">
+            <label for="threshold">Beat Sensitivity</label>
+            <input type="range" id="threshold" min="100" max="240" value="170">
+        </div>
+        <div class="hint">Press <strong>H</strong> to hide/show controls</div>
+    </div>
+
+    <script>
+        const controls = document.getElementById('controls');
+        const startBtn = document.getElementById('startBtn');
+        const thresholdSlider = document.getElementById('threshold');
+
+        let audioCtx, analyser, dataArray;
+        let isRunning = false;
+        let isRed = false;
+        let wasFlashing = false;
+
+        // Press 'H' to hide or show the control box
+        document.addEventListener('keydown', (e) => {
+            if (e.key.toLowerCase() === 'h') {
+                controls.classList.toggle('hidden');
+            }
+        });
+
+        startBtn.addEventListener('click', async () => {
+            if (isRunning) return;
+            
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const source = audioCtx.createMediaStreamSource(stream);
+                
+                analyser = audioCtx.createAnalyser();
+                analyser.fftSize = 256;
+                source.connect(analyser);
+                
+                dataArray = new Uint8Array(analyser.frequencyBinCount);
+                isRunning = true;
+                startBtn.textContent = "Listening...";
+                startBtn.style.opacity = "0.5";
+                
+                renderLoop();
+            } catch (err) {
+                alert("Microphone access is required to hear the music.");
+            }
+        });
+
+        function renderLoop() {
+            requestAnimationFrame(renderLoop);
+            analyser.getByteFrequencyData(dataArray);
+
+            // Isolate low-end bass frequencies for the beat
+            let bassSum = 0;
+            for (let i = 0; i < 10; i++) {
+                bassSum += dataArray[i];
+            }
+            const bassAverage = bassSum / 10;
+            const threshold = Number(thresholdSlider.value);
+
+            if (bassAverage > threshold) {
+                // Flip-flop between Red and Green every time a new beat hits
+                if (!wasFlashing) {
+                    isRed = !isRed;
+                    wasFlashing = true;
+                }
+
+                const intensity = Math.min(255, Math.floor((bassAverage - threshold) * 4) + 160);
+                document.body.style.backgroundColor = isRed 
+                    ? `rgb(${intensity}, 0, 0)` 
+                    : `rgb(0, ${intensity}, 0)`;
+            } else {
+                wasFlashing = false;
+                document.body.style.backgroundColor = '#000000';
+            }
+        }
+    </script>
+</body>
+</html>
